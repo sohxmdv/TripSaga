@@ -6,42 +6,83 @@ bookings: booking-service will call it over REST.
 ## What you need
 
 - JDK 17 or newer
-- Maven 3.9+ (or open the folder in IntelliJ / Eclipse / VS Code, which bring their own Maven)
-- MySQL 8 running locally (or skip it and use the in-memory `h2` profile, see below)
+- Maven 3.9+ (or an IDE that brings its own)
+- MySQL 8 running locally (not needed for the tests or the `h2` profile)
 
-## Run it with MySQL
+## One-time setup: the root `.env` file
 
-1. Set your MySQL login. Either edit `src/main/resources/application.properties`, or set environment
-   variables `DB_USERNAME` and `DB_PASSWORD`. The default is `root` / `root`.
-   The database `flight_db` is created automatically.
-2. Start the service:
+Database credentials are never stored in this project's source. They live in a `.env` file in the
+**repository root** (the folder that contains `flight-service` and `hotel-service`), which Git ignores.
+
+1. In the repository root, copy the template:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+2. Open `.env` and replace the placeholders with your own MySQL login:
 
 ```
+DB_USERNAME=your_mysql_username
+DB_PASSWORD=your_mysql_password
+```
+
+Rules for `.env`: one `KEY=value` per line, no quotes, no `export`, no `#` after a value, and no
+backslash in the password. Save it as UTF-8 (VS Code does this by default; avoid `echo > .env` in
+Windows PowerShell 5.1, which writes UTF-16). The file must be named exactly `.env`, not `.env.txt`.
+
+The database `flight_db` is created automatically on first start.
+
+## How `.env` is loaded
+
+`application.properties` contains one line:
+
+```
+spring.config.import=optional:file:../.env[.properties]
+```
+
+Spring Boot reads that file as properties, and the datasource settings refer to `DB_USERNAME` and
+`DB_PASSWORD`. The path is relative to the **working directory**, so the service must be started
+with `flight-service` as its working directory:
+
+- `mvn spring-boot:run` run from the `flight-service` folder: the plugin uses the module folder as the working directory.
+- VS Code: the **Flight Service** launch configuration sets `cwd` to `${workspaceFolder}/flight-service`.
+
+A real operating-system environment variable named `DB_USERNAME` or `DB_PASSWORD` overrides the
+`.env` value. If `.env` is missing, the import is skipped silently (see Troubleshooting).
+
+## Run it
+
+```powershell
+cd flight-service
 mvn spring-boot:run
 ```
 
 It listens on **http://localhost:8081**. On first start it creates the tables and inserts three
-demo flights (Bengaluru -> Goa) with 3, 2 and 1 seats, so "sold out" is quick to show.
+demo flights (Bengaluru to Goa) with 3, 2 and 1 seats, so "sold out" is quick to show.
 
-## Run it without MySQL (in-memory H2)
+In VS Code you can instead use Run and Debug and pick **Flight Service**.
 
+## Run without MySQL (in-memory H2)
+
+```powershell
+cd flight-service
+mvn spring-boot:run "-Dspring-boot.run.profiles=h2"
 ```
-mvn spring-boot:run -Dspring-boot.run.profiles=h2
-```
 
-In Windows PowerShell, quote the option: `mvn spring-boot:run "-Dspring-boot.run.profiles=h2"`.
-Data disappears when the app stops.
+No `.env` and no MySQL are needed. Data disappears when the app stops.
 
 ## Run the automated tests
 
-```
+```powershell
+cd flight-service
 mvn test
 ```
 
-The 12 tests start the real application on in-memory H2 and check: listing flights, reserve takes a
-seat, sold-out gives 409, unknown flight gives 404, missing bookingId gives 400, release gives the
-seat back, releasing twice gives back only one seat, a released seat can be reserved again, and
-many simultaneous reservations never oversell.
+The 12 tests start the real application on in-memory H2 and need neither `.env` nor MySQL. They
+check: listing flights, reserve takes a seat, sold-out gives 409, unknown flight gives 404, missing
+bookingId gives 400, release gives the seat back, releasing twice gives back only one seat, a
+released seat can be reserved again, and many simultaneous reservations never oversell.
 
 ## Endpoints
 
@@ -56,58 +97,41 @@ Errors come back as `{"status": 409, "message": "No seats available on flight 3"
 
 ## Try it by hand
 
-macOS / Linux / Git Bash:
+Windows PowerShell:
 
-```
-curl localhost:8081/flights
-curl -X POST localhost:8081/flights/1/reservations -H "Content-Type: application/json" -d '{"bookingId":101}'
-curl localhost:8081/flights/1                                    # availableSeats is now 2
-curl -X POST localhost:8081/flight-reservations/1/release        # seat goes back: 3
-curl -X POST localhost:8081/flight-reservations/1/release        # again: still 3, not 4
-```
-
-Sold-out check (flight 3 has one seat):
-
-```
-curl -X POST localhost:8081/flights/3/reservations -H "Content-Type: application/json" -d '{"bookingId":201}'   # 201
-curl -X POST localhost:8081/flights/3/reservations -H "Content-Type: application/json" -d '{"bookingId":202}'   # 409
-```
-
-Windows PowerShell (replace the curl lines above with these):
-
-```
+```powershell
 Invoke-RestMethod http://localhost:8081/flights
 Invoke-RestMethod -Method Post -Uri http://localhost:8081/flights/1/reservations -ContentType "application/json" -Body '{"bookingId":101}'
-Invoke-RestMethod -Method Post -Uri http://localhost:8081/flight-reservations/1/release
+Invoke-RestMethod http://localhost:8081/flights/1                                   # availableSeats is now 2
+Invoke-RestMethod -Method Post -Uri http://localhost:8081/flight-reservations/1/release   # back to 3
+Invoke-RestMethod -Method Post -Uri http://localhost:8081/flight-reservations/1/release   # again: still 3, not 4
 ```
 
-## How the two safeguards work (good to explain to faculty)
+macOS / Linux / Git Bash:
 
-- **Atomic reserve.** "Is a seat free?" and "take it" are one SQL statement
+```bash
+curl localhost:8081/flights
+curl -X POST localhost:8081/flights/1/reservations -H "Content-Type: application/json" -d '{"bookingId":101}'
+curl -X POST localhost:8081/flight-reservations/1/release
+```
+
+Sold-out check (flight 3 has one seat): reserve it twice. The first returns 201, the second 409.
+Postman works too: POST with a raw JSON body.
+
+## The two safeguards
+
+- **Atomic reserve:** "is a seat free?" and "take it" are one SQL statement
   (`UPDATE ... SET available_seats = available_seats - 1 WHERE id = ? AND available_seats > 0`).
-  If it changes 0 rows, the flight is sold out. Two simultaneous bookings cannot both take the last seat.
-- **Idempotent release.** A reservation only changes from `RESERVED` to `RELEASED` once (also one
-  SQL statement). The seat counter goes up only when that change really happened, so a repeated
-  release call cannot inflate the inventory.
-
-## Project layout
-
-```
-src/main/java/com/tripsaga/flight/
-  FlightServiceApplication   entry point
-  Flight, FlightReservation  the two tables
-  ReservationStatus          RESERVED / RELEASED
-  FlightRepository           atomic seat decrement / increment
-  FlightReservationRepository  conditional RESERVED -> RELEASED
-  FlightReservationService   reserve() and release() with the rules
-  FlightController           the four endpoints
-  GlobalExceptionHandler     maps errors to 404 / 409 / 400 JSON
-  DataSeeder                 three demo flights on first start
-src/test/java/.../FlightServiceIntegrationTest   the 12 tests
-```
+  If it changes 0 rows the flight is sold out, and two simultaneous bookings cannot both take the last seat.
+- **Idempotent release:** a reservation changes from `RESERVED` to `RELEASED` only once, and the seat
+  counter goes up only when that change really happened, so a repeated release cannot inflate the inventory.
 
 ## Troubleshooting
 
-- `Access denied for user 'root'`: wrong MySQL password. Set `DB_PASSWORD` or edit `application.properties`.
+- `Access denied for user '${DB_USERNAME}'@'localhost'` (the text `${DB_USERNAME}` appears literally):
+  the `.env` file was not found, so the placeholder was never replaced. Check that `.env` is in the
+  repository root, is named exactly `.env`, and that the service was started from the `flight-service`
+  folder (or through the VS Code launch configuration).
+- `Access denied for user 'your_name'@'localhost'` (a real name): the password in `.env` is wrong.
 - `Communications link failure`: MySQL is not running, or not on port 3306.
-- `Port 8081 was already in use`: change `server.port` in `application.properties`.
+- `Port 8081 was already in use`: another copy is running. Stop it, or change `server.port`.
