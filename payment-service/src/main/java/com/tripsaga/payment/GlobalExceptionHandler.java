@@ -18,6 +18,21 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(ConflictException e) {
+        return build(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ErrorResponse> handleUnauthorized(UnauthorizedException e) {
+        return build(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleBadParam(Exception e) {
+        return build(HttpStatus.BAD_REQUEST, "A query parameter has an invalid value");
+    }
+
     @ExceptionHandler(NotRefundableException.class)
     public ResponseEntity<ErrorResponse> handleNotRefundable(NotRefundableException e) {
         return build(HttpStatus.CONFLICT, e.getMessage());

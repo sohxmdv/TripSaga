@@ -198,3 +198,15 @@ cannot end up in a log line.
   payments, so the fix is to run `DROP DATABASE payment_db;` in MySQL and start the service again.
 - `Communications link failure`: MySQL is not running, or not on port 3306.
 - `Port 8083 was already in use`: another copy is running. Stop it, or change `server.port`.
+
+## Idempotency and the read APIs (v3)
+
+- `POST /payments` charges a booking successfully at most once. This is enforced by the unique column `payment.charged_booking_id`, which is set only on SUCCESS.
+  - A repeat, or a request that loses a race, gets the original payment back with `"replayed": true`.
+  - A different amount or method gets 409.
+  - FAILED attempts do not count.
+  - A refunded booking returns its REFUNDED payment and is not charged again.
+- The response is `{paymentId, reference, status, failureReason, replayed}`.
+- `GET /me/payments`, `GET /me/payments/{id}` (404 if the payment isn't yours) and `GET /me/wallet` need a valid JWT. The user comes from the token, never from a parameter or header.
+- `GET /admin/payments` takes the filters `status`, `method`, `user`, `bookingId`, `from` and `to` (dates), and needs an ADMIN token. It returns `{totals, payments (latest 200), truncated}`. `GET /admin/payments/{id}` returns the receipt.
+- `JWT_SECRET` must match booking-service (the root `.env`).

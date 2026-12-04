@@ -28,7 +28,10 @@ public class FlightReservationService {
             throw new NotFoundException("Flight " + flightId + " not found");
         }
         if (flightRepository.reserveSeat(flightId) == 0) {
-            throw new NoSeatsException("No seats available on flight " + flightId);
+            boolean active = flightRepository.findById(flightId).map(Flight::isActive).orElse(false);
+            throw new NoSeatsException(active
+                    ? "No seats available on flight " + flightId
+                    : "Flight " + flightId + " is not available for booking");
         }
         return reservationRepository.save(
                 new FlightReservation(flightId, bookingId, ReservationStatus.RESERVED));
@@ -36,7 +39,7 @@ public class FlightReservationService {
 
     /**
      * Compensation. Idempotent: releasing an already-released reservation succeeds
-     * without putting a second seat back.
+     * without putting a second seat back. Works for inactive flights too.
      */
     @Transactional
     public void release(Long reservationId) {

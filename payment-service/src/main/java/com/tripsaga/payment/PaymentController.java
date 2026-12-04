@@ -20,6 +20,6 @@ public class PaymentController {
     @PostMapping("/payments")
     public PaymentResponse pay(@RequestBody PaymentRequest request) {
         Payment payment = paymentService.process(request);
-        return new PaymentResponse(payment.getId(), payment.getStatus(), payment.getFailureReason());
+        return PaymentResponse.from(payment);
     }
 }

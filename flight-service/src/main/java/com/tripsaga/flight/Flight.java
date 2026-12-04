@@ -33,6 +33,13 @@ public class Flight {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
+    /**
+     * Inactive flights cannot be reserved (enforced in the reserve UPDATE), but existing
+     * reservations can still be released. Existing rows get true when the column is added.
+     */
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+
     /** Inventory counter: goes down on reserve, back up on release. */
     @Column(name = "available_seats", nullable = false)
     private int availableSeats;
@@ -77,5 +84,9 @@ public class Flight {
 
     public int getAvailableSeats() {
         return availableSeats;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 }

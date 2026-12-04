@@ -28,7 +28,10 @@ public class HotelReservationService {
             throw new NotFoundException("Hotel " + hotelId + " not found");
         }
         if (hotelRepository.reserveRoom(hotelId) == 0) {
-            throw new NoRoomsException("No rooms available on hotel " + hotelId);
+            boolean active = hotelRepository.findById(hotelId).map(Hotel::isActive).orElse(false);
+            throw new NoRoomsException(active
+                    ? "No rooms available on hotel " + hotelId
+                    : "Hotel " + hotelId + " is not available for booking");
         }
         return reservationRepository.save(
                 new HotelReservation(hotelId, bookingId, ReservationStatus.RESERVED));

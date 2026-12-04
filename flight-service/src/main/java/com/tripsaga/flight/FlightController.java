@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,9 +23,18 @@ public class FlightController {
         this.reservationService = reservationService;
     }
 
+    /**
+     * All flights, including inactive ones (marked active=false) so old bookings still show their
+     * flight. Optional filters: ?origin=&destination= (case-insensitive).
+     */
     @GetMapping("/flights")
-    public List<Flight> listFlights() {
-        return flightRepository.findAll();
+    public List<Flight> listFlights(@RequestParam(required = false) String origin,
+                                    @RequestParam(required = false) String destination) {
+        return flightRepository.search(blankToNull(origin), blankToNull(destination));
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     @GetMapping("/flights/{id}")

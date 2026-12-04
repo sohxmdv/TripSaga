@@ -17,3 +17,6 @@ application-local.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Local run logs (scripts/start-all.ps1)
+logs/

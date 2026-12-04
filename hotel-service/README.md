@@ -140,3 +140,17 @@ Postman works too: POST with a raw JSON body.
 
 There are no check-in/check-out dates: `price_per_night` is a flat displayed price. That keeps the
 service to what the Saga demo needs.
+
+## Search, availability and admin management
+
+- `GET /hotels?city=` filters by city (case-insensitive exact match). The list includes inactive
+  hotels with `"active": false`, so old bookings can still show them; the frontend marks them "Not available".
+- **Seeding** is keyed by name and city: 8 demo hotels, and an existing database receives only the
+  missing ones. Restarting never duplicates anything.
+- **Reserving** an inactive or full hotel is refused (409) by the reserve UPDATE itself
+  (`... WHERE rooms > 0 AND active = true`), so it holds under concurrency. Releasing works for inactive hotels.
+- **Admin** (`/admin/hotels`, needs an ADMIN JWT signed with `JWT_SECRET`; through the gateway at `/api/admin/hotels`):
+  - `GET /admin/hotels`, `POST /admin/hotels` (add), `PUT /admin/hotels/{id}` (edit details; never touches the rooms count)
+  - `PUT /admin/hotels/{id}/rooms` with `{"availableRooms": n, "expectedAvailableRooms": m}`: compare-and-set.
+    If a booking changed the count since the admin saw `m`, the answer is 409 and nothing is overwritten.
+  - `PUT /admin/hotels/{id}/active` with `{"active": false}`. There is no delete.

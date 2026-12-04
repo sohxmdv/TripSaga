@@ -135,3 +135,17 @@ Postman works too: POST with a raw JSON body.
 - `Access denied for user 'your_name'@'localhost'` (a real name): the password in `.env` is wrong.
 - `Communications link failure`: MySQL is not running, or not on port 3306.
 - `Port 8081 was already in use`: another copy is running. Stop it, or change `server.port`.
+
+## Search, availability and admin management
+
+- `GET /flights?origin=&destination=` filters by route (case-insensitive exact match). The list includes inactive
+  flights with `"active": false`, so old bookings can still show them; the frontend marks them "Not available".
+- **Seeding** is keyed by flight number: 8 demo flights, and an existing database receives only the
+  missing ones. Restarting never duplicates anything.
+- **Reserving** an inactive or full flight is refused (409) by the reserve UPDATE itself
+  (`... WHERE seats > 0 AND active = true`), so it holds under concurrency. Releasing works for inactive flights.
+- **Admin** (`/admin/flights`, needs an ADMIN JWT signed with `JWT_SECRET`; through the gateway at `/api/admin/flights`):
+  - `GET /admin/flights`, `POST /admin/flights` (add), `PUT /admin/flights/{id}` (edit details; never touches the seats count)
+  - `PUT /admin/flights/{id}/seats` with `{"availableSeats": n, "expectedAvailableSeats": m}`: compare-and-set.
+    If a booking changed the count since the admin saw `m`, the answer is 409 and nothing is overwritten.
+  - `PUT /admin/flights/{id}/active` with `{"active": false}`. There is no delete.

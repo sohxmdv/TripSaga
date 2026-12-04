@@ -1,0 +1,62 @@
+/*
+ * TripSaga design tokens. Everything else in the stylesheet uses these names.
+ * Base: deep ink navy. Accent: warm sunset orange. Status colours are separate from the accent
+ * and are always paired with an icon and a word, never used alone.
+ * Contrast (checked against --paper / --surface): ink 13.8:1, ink-soft 7.0:1, accent-ink 5.2:1,
+ * success 5.4:1, failure 6.1:1, undone 5.6:1.
+ */
+:root {
+  /* colour */
+  --ink: #13233a;            /* deep base: header, headings, route line */
+  --ink-soft: #46546a;       /* secondary text */
+  --ink-faint: #8a93a3;      /* borders, inactive route */
+  --paper: #f5efe3;          /* page background */
+  --surface: #fffcf6;        /* panels, tickets */
+  --surface-sunk: #ece4d4;   /* inset areas, table stripes */
+  --line: #d9cfbd;
+
+  --accent: #e8743b;         /* warm accent: fills, marker, focus */
+  --accent-ink: #a8461a;     /* accent used as text on light backgrounds */
+  --accent-wash: #fbe3d3;
+
+  --success: #1d7349;
+  --success-wash: #dcefe2;
+  --failure: #b3261e;
+  --failure-wash: #f8dedb;
+  --undone: #17617a;         /* reversed / released / refunded */
+  --undone-wash: #d9ecf1;
+
+  --focus: 0 0 0 3px var(--paper), 0 0 0 5px var(--accent);
+
+  /* type */
+  --font-display: 'Fraunces Variable', 'Georgia', serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* type scale, ratio 1.25 */
+  --text-xs: 0.75rem;    /* 12 */
+  --text-sm: 0.875rem;   /* 14 */
+  --text-md: 1rem;       /* 16 */
+  --text-lg: 1.25rem;    /* 20 */
+  --text-xl: 1.5625rem;  /* 25 */
+  --text-2xl: 1.953rem;  /* 31 */
+  --text-3xl: 2.441rem;  /* 39 */
+  --text-4xl: 3.052rem;  /* 49 */
+
+  /* spacing, 4px base */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --radius-sm: 4px;
+  --radius: 10px;
+  --shadow: 0 1px 0 rgba(19, 35, 58, 0.06), 0 8px 24px -12px rgba(19, 35, 58, 0.25);
+
+  --step-duration: 800ms;
+  --ease: cubic-bezier(0.45, 0, 0.2, 1);
+}
