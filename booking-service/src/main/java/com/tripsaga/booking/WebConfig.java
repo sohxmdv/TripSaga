@@ -34,7 +34,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/auth/login", "/auth/register", "/auth/logout", "/error");
+                .excludePathPatterns("/auth/login", "/auth/register", "/auth/logout", "/error", "/actuator/health");
     }
 
     @Override

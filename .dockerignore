@@ -1,0 +1,14 @@
+**/target/
+target/
+**/node_modules/
+node_modules/
+**/dist/
+logs/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.iml

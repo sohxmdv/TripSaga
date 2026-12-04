@@ -42,6 +42,44 @@ cd frontend; npm install; npm run dev        # http://localhost:5173
 Without MySQL, add `"-Dspring-boot.run.profiles=h2"` to the four data services. Data then lives
 in memory and is reset on every restart.
 
+## Docker
+
+Run the full stack (MySQL 8, Eureka, all microservices, API gateway, and Nginx-served frontend) in containers with Docker Compose.
+
+**Prerequisites**
+
+- Docker Desktop (or Docker Engine with Docker Compose v2+) with at least ~6 GB of RAM available to containers.
+- A root `.env` file copied from `.env.example` with `DB_USERNAME=root`, a `DB_PASSWORD`, `SEED_USER_*`, `SEED_ADMIN_*`, and a `JWT_SECRET` of at least 32 bytes.
+
+**Start the stack**
+
+```powershell
+docker compose up --build -d
+```
+
+Wait until all containers report `healthy` in `docker compose ps`. Services start in dependency order: `mysql` and `discovery-server` -> the four domain services -> `api-gateway` -> `frontend`.
+
+**Open the app**
+
+- Web UI: http://localhost:5173 (Nginx serves the built React app and proxies `/api` to `api-gateway:8080`).
+- API gateway (optional direct access): http://localhost:8080/api/...
+
+**View logs**
+
+Container logs are managed by Docker (not written to `logs/`):
+
+```powershell
+docker compose logs -f
+docker compose logs <service>
+```
+
+**Stop and reset**
+
+```powershell
+docker compose down        # stop containers, keep MySQL volume
+docker compose down -v     # stop containers and wipe MySQL data (mysql_data)
+```
+
 ## Demo script
 
 Start with fresh inventory: run on the h2 profile, or reset `flight_db` and `hotel_db` (see below).
