@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: flight-service
+  namespace: tripsaga
+spec:
+  type: ClusterIP
+  selector:
+    app: flight-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flight-service
+  namespace: tripsaga
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flight-service
+  template:
+    metadata:
+      labels:
+        app: flight-service
+    spec:
+      initContainers:
+        - name: wait-mysql
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until nc -z mysql 3306; do sleep 2; done"]
+        - name: wait-eureka
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until nc -z discovery-server 8761; do sleep 2; done"]
+      containers:
+        - name: flight-service
+          image: tripsaga-flight-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          env:
+            - name: JAVA_OPTS
+              value: "-Xmx256m"
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql:3306/flight_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+          envFrom:
+            - configMapRef:
+                name: tripsaga-config
+            - secretRef:
+                name: tripsaga-env
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            periodSeconds: 15
+            timeoutSeconds: 3

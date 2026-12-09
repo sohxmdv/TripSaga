@@ -91,6 +91,18 @@ docker compose down        # stop containers, keep MySQL volume
 docker compose down -v     # stop containers and wipe MySQL data (mysql_data)
 ```
 
+## Kubernetes (Minikube)
+
+Deploy the full stack (MySQL StatefulSet, RabbitMQ, Eureka, all microservices, API Gateway, and Frontend) to Minikube using `k8s/` and Kustomize:
+
+```powershell
+minikube start --driver=docker --cpus=4 --memory=6144
+powershell -ExecutionPolicy Bypass -File scripts\minikube-deploy.ps1
+kubectl port-forward -n tripsaga svc/frontend 5173:80
+```
+
+See [k8s/README.md](k8s/README.md) for verification, RabbitMQ/notification checks, resilience demos, and troubleshooting.
+
 ## Demo script
 
 Start with fresh inventory: run on the h2 profile, or reset `flight_db` and `hotel_db` (see below).
