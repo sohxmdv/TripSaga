@@ -35,16 +35,19 @@ public class BookingSagaOrchestrator {
     private final PaymentClient paymentClient;
     private final CompensationRunner compensationRunner;
     private final FailureRuleService failureRules;
+    private final BookingEventPublisher eventPublisher;
 
     public BookingSagaOrchestrator(BookingRepository bookingRepository, FlightClient flightClient,
                                    HotelClient hotelClient, PaymentClient paymentClient,
-                                   CompensationRunner compensationRunner, FailureRuleService failureRules) {
+                                   CompensationRunner compensationRunner, FailureRuleService failureRules,
+                                   BookingEventPublisher eventPublisher) {
         this.failureRules = failureRules;
         this.bookingRepository = bookingRepository;
         this.flightClient = flightClient;
         this.hotelClient = hotelClient;
         this.paymentClient = paymentClient;
         this.compensationRunner = compensationRunner;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -82,6 +85,7 @@ public class BookingSagaOrchestrator {
             booking.addStep(StepName.CONFIRM, StepAction.EXECUTE, StepOutcome.SUCCESS, null, "Booking confirmed");
             booking = bookingRepository.save(booking);
             log.info("Booking {}: CONFIRMED", booking.getId());
+            eventPublisher.publish(booking);
             return booking;
         } catch (SagaStepFailedException e) {
             return compensate(booking, current, e.getType(), e.getMessage());
@@ -204,6 +208,7 @@ public class BookingSagaOrchestrator {
                     booking.getId(), booking.getFlightReservationId(), booking.getHotelReservationId(),
                     booking.isPaid() ? booking.getPaymentId() : null, booking.getCompensationLog());
         }
+        eventPublisher.publish(booking);
         return booking;
     }
 

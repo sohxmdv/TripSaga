@@ -11,8 +11,10 @@ completed steps are undone in reverse order (refund, release room, release seat)
 | hotel-service | 8082 | `hotel_db` |
 | payment-service | 8083 | `payment_db` |
 | booking-service | 8084 | `booking_db`: bookings, step log, users, failure rules |
+| notification-service | 8085 | `notification_db`: async booking notifications |
 | api-gateway | 8080 | the only public entry point (`/api/...`) |
 | frontend (Vite) | 5173 | React UI |
+| RabbitMQ (Docker) | 15672 (UI) | `tripsaga.events` exchange, `notification.booking` queue |
 
 Each service has its own README with details.
 
@@ -23,6 +25,7 @@ Copy `.env.example` to `.env` in the repository root and fill in your own values
 - `DB_USERNAME`, `DB_PASSWORD`: your MySQL login.
 - `SEED_USER_USERNAME`, `SEED_USER_PASSWORD`: the traveller account (role USER).
 - `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`: the admin account (role ADMIN).
+- `RABBITMQ_HOST` (default `localhost`, `rabbitmq` in Compose), `RABBITMQ_USER`, `RABBITMQ_PASSWORD`: RabbitMQ connection for async booking events.
 
 booking-service creates or updates the two accounts at startup and stores BCrypt hashes only.
 Anyone can **create an account** on the sign-in page (`/signup`, `POST /api/auth/register`). Accounts are stored in the `app_user` table with a BCrypt hash, always get the traveller role (never admin), need a unique username (3 to 30 letters, digits, `.`, `-` or `_`, case ignored) and a password of at least 8 characters, and are signed in straight away. Admins still come only from `.env`. There is no password reset.
@@ -63,6 +66,14 @@ Wait until all containers report `healthy` in `docker compose ps`. Services star
 
 - Web UI: http://localhost:5173 (Nginx serves the built React app and proxies `/api` to `api-gateway:8080`).
 - API gateway (optional direct access): http://localhost:8080/api/...
+- RabbitMQ Management UI: http://localhost:15672
+
+**Async event flow & resilience demos**
+
+After a booking reaches `CONFIRMED` or `FAILED`, `booking-service` publishes a user-safe JSON event (`booking.confirmed` / `booking.failed`) to the `tripsaga.events` topic exchange (best-effort, 2s timeout). `notification-service` consumes from `notification.booking` (DLQ: `notification.booking.dlq`), stores idempotent rows in `notification_db`, and exposes them at `GET /api/admin/notifications` (`ADMIN` only).
+
+1. **Consumer down**: `docker compose stop notification-service`, make a booking (still `CONFIRMED`), check queued message with `docker compose exec rabbitmq rabbitmqctl list_queues name messages`, then `docker compose start notification-service` and verify the notification appears.
+2. **Broker down**: `docker compose stop rabbitmq`, make a booking (still completes normally; `booking-service` logs a `WARN`), then `docker compose start rabbitmq`.
 
 **View logs**
 
